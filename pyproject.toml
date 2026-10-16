@@ -1,0 +1,12 @@
+[project]
+name = "qemu-lab-mcp"
+version = "0.1.0"
+description = "Local, unprivileged MCP controls for a fixed libvirt QEMU lab VM"
+requires-python = ">=3.11"
+dependencies = [
+  "mcp>=2.3,<3",
+  "paramiko>=3.4,<5",
+]
+
+[tool.uv]
+package = false
