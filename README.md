@@ -1,4 +1,4 @@
-# QEMU Lab MCP
+# QEMU Lab MCP 1.0.0
 
 A local, unprivileged [Model Context Protocol](https://modelcontextprotocol.io/) server for provisioning and controlling one fixed Ubuntu virtual machine through libvirt's `qemu:///session` connection.
 
@@ -17,34 +17,55 @@ The lab profile is fixed at 2 vCPUs, up to 2,560 MiB of RAM, a 16 GiB Ubuntu sys
 
 The MCP server does not expose arbitrary host command execution, host block devices, or arbitrary host paths. Destructive snapshot restore and delete operations run directly without a second confirmation.
 
+## Rust server
+
+The default binary uses RMCP over stdio, native libvirt, russh and SFTP.
+It creates private directories on startup. Provisioning and boot require explicit calls.
+The original Python 0.1.0 server remains the compatibility reference and rollback option.
+
+Use a private absolute lab path without symlink components. The server sets its session runtime to
+`$QEMU_LAB_HOME/runtime`. The first loopback SSH connection pins the guest host key. A changed key
+fails closed. The optional `guest_exec.output_limit_bytes` argument accepts 1 through 2097152 per
+stream. A timeout does not guarantee termination of the guest process. Commands are never replayed.
+
+Mutations take a nonblocking per-lab file lock. Transfers have a separate exclusive reservation
+across processes. Status remains available during a transfer. Concurrent incompatible requests can
+return a busy error. After an interrupted restore or update, keep the VM off. The next Rust mutation
+recovers the entire set before proceeding. A pending `transaction.json` blocks a safe rollback to Python.
+Do not use an external VM launcher during maintenance, run multiple writers, or manually remove the journal.
+Disk snapshots are independent of the base image. They do not include firmware NVRAM or SSH state.
+Explicit image updates preserve the prior base cache and create a pre-update disk snapshot.
+
 ## Requirements
 
 The host needs:
 
 - Linux with KVM available to the user running the server.
-- libvirt and QEMU, including `virsh`, `qemu-img`, and `qemu-system-x86_64`.
+- libvirt and QEMU, including `qemu-img`, and `qemu-system-x86_64`.
 - A working `qemu:///session` connection and OVMF firmware.
 - `passt` available in the server process's `PATH`.
 - `ssh-keygen` and either `cloud-localds` or `xorriso`.
-- Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
+- Rust 1.91.1 and libvirt development files on the build machine.
+- The Python fallback and integration tests use Python 3.11+, uv and virsh.
 
 Exact package names vary by Linux distribution. The server can use a local `bin/passt` executable when present; otherwise it looks for `passt` on `PATH`.
 
 ## Install and run
 
 ```sh
-git clone https://github.com/<OWNER>/qemu-lab-mcp.git
+git clone https://github.com/kimlherme/qemu-lab-mcp.git
 cd qemu-lab-mcp
-uv sync --frozen
-uv run python server.py
+cargo build --release --locked --bin qemu-lab-mcp
+./target/release/qemu-lab-mcp
 ```
 
 The server communicates over stdio and is intended to be launched by an MCP client. For Codex, add a server entry to the MCP configuration, preserving any existing configuration:
 
 ```toml
 [mcp_servers.qemu-lab]
-command = "uv"
-args = ["--directory", "/absolute/path/to/qemu-lab-mcp", "run", "python", "server.py"]
+command = "/absolute/path/to/qemu-lab-mcp/target/release/qemu-lab-mcp"
+args = []
+tool_timeout_sec = 3600
 ```
 
 Restart or reload the MCP client after changing its configuration. The first `lab_provision` call downloads the Ubuntu Minimal image, verifies it against the official release checksums, and creates the VM. Requesting an image update is explicit; the existing disks are preserved before the base image is changed.
@@ -69,7 +90,24 @@ By default, VM state is stored under `~/.local/share/qemu-lab/`, including disks
 
 ## Tests
 
-The unit suite runs without KVM, libvirt, SSH, or internet access:
+Run the full build on a dedicated Debian trixie amd64 host with Rust, uv, ssh-keygen and
+pkg-config. The private apt tree stays under the build account's cache. The benchmark needs
+loopback port 2222 and temporary space for synthetic images. Never run it on a live lab.
+
+```sh
+scripts/remote-deps.sh
+scripts/remote-check.sh
+```
+
+The `test-driver` and `kvm-smoke` features are for isolated tests only. Never install either variant
+as the production MCP. The latter uses domain `ubuntu-lab-rc-smoke` and port 32222.
+The script `scripts/kvm-smoke.py` requires a separate, empty libvirt session, real KVM and network access.
+
+For rollback, stop the Rust writer after journal recovery, restore the original command
+`.venv/bin/python` with the absolute path to `server.py` as its argument, and reload the client.
+Keep the previous environment and timeouts. Verify the 18 tools and run only `lab_status` first.
+
+The Python unit suite runs without KVM, libvirt, SSH, or internet access:
 
 ```sh
 uv run python -m unittest discover -s tests -v

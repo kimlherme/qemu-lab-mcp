@@ -32,6 +32,9 @@ def exercise(home,driver):
         status=ok(c,"lab_status")
         assert status["state"]=="shut off",status
         assert status["virtual_storage_bytes"]==16<<20
+        (home/"disks/bad.qcow2").symlink_to(root)
+        reject(c,"disk_create",name="bad",size_gib=1)
+        (home/"disks/bad.qcow2").unlink()
         for n in ("lab-test","system","../escape",".","", "é","a"*65):
             reject(c,"disk_create",name=n,size_gib=1)
         for n in (0,-1,33):
@@ -86,6 +89,12 @@ def exercise(home,driver):
         for p in (root,data):
             run("qemu-img","resize",p,"+1M")
         before=[digest(root),digest(data)]
+    for phase in ["copy","validate","publish"]:
+        os.environ["LAB_CANCEL_AT"]=phase
+        with Client([driver],home) as c:
+            reject(c,"snapshot_restore",name="keep")
+            assert before==[digest(root),digest(data)] and not any((home/"tmp").iterdir())
+        del os.environ["LAB_CANCEL_AT"]
     os.environ["LAB_CRASH_AFTER_FIRST"]="1"
     crashed=Client([driver],home)
     del os.environ["LAB_CRASH_AFTER_FIRST"]
