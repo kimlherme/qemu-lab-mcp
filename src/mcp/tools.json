@@ -1,0 +1,397 @@
+[
+  {
+    "description": "Mostra estado da VM, requisitos do host e o uso do teto virtual de 64 GiB.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+      "title": "lab_statusArguments"
+    },
+    "name": "lab_status",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "lab_statusDictOutput"
+    }
+  },
+  {
+    "description": "Provisiona de modo idempotente a VM fixa Ubuntu Minimal Resolute amd64; update_image renova a base explicitamente.",
+    "inputSchema": {
+      "properties": {
+        "update_image": {
+          "default": false,
+          "title": "Update Image",
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "title": "lab_provisionArguments"
+    },
+    "name": "lab_provision",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "lab_provisionDictOutput"
+    }
+  },
+  {
+    "description": "Inicia a VM e, por padrão, aguarda o SSH local ficar disponível.",
+    "inputSchema": {
+      "properties": {
+        "wait_for_ssh": {
+          "default": true,
+          "title": "Wait For Ssh",
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "title": "lab_startArguments"
+    },
+    "name": "lab_start",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "lab_startDictOutput"
+    }
+  },
+  {
+    "description": "Solicita desligamento normal pela ACPI e espera a VM desligar.",
+    "inputSchema": {
+      "properties": {
+        "timeout_seconds": {
+          "default": 120,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "title": "lab_shutdownArguments"
+    },
+    "name": "lab_shutdown",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "lab_shutdownDictOutput"
+    }
+  },
+  {
+    "description": "Corta a alimentação da VM imediatamente, equivalente a remover energia.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+      "title": "lab_force_stopArguments"
+    },
+    "name": "lab_force_stop",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "lab_force_stopDictOutput"
+    }
+  },
+  {
+    "description": "Executa um comando shell dentro do guest como lab com sudo sem senha disponível.",
+    "inputSchema": {
+      "properties": {
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 120,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object",
+      "title": "guest_execArguments"
+    },
+    "name": "guest_exec",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "guest_execDictOutput"
+    }
+  },
+  {
+    "description": "Cria um disco de teste qcow2 no laboratório, sem conectar a nenhum dispositivo do host.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "size_gib": {
+          "title": "Size Gib",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "size_gib"
+      ],
+      "type": "object",
+      "title": "disk_createArguments"
+    },
+    "name": "disk_create",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "disk_createDictOutput"
+    }
+  },
+  {
+    "description": "Anexa um disco gerenciado à VM desligada.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object",
+      "title": "disk_attachArguments"
+    },
+    "name": "disk_attach",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "disk_attachDictOutput"
+    }
+  },
+  {
+    "description": "Desanexa um disco de teste pelo alvo virtio, apenas com a VM desligada.",
+    "inputSchema": {
+      "properties": {
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "type": "object",
+      "title": "disk_detachArguments"
+    },
+    "name": "disk_detach",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "disk_detachDictOutput"
+    }
+  },
+  {
+    "description": "Apaga um disco de teste desanexado, se nenhum snapshot ainda depender dele.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object",
+      "title": "disk_deleteArguments"
+    },
+    "name": "disk_delete",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "disk_deleteDictOutput"
+    }
+  },
+  {
+    "description": "Cria uma cópia integral offline dos discos atuais; snapshots são manuais e persistem até apagados.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object",
+      "title": "snapshot_createArguments"
+    },
+    "name": "snapshot_create",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "snapshot_createDictOutput"
+    }
+  },
+  {
+    "description": "Lista snapshots preservados e os alvos de disco que cada um contém.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+      "title": "snapshot_listArguments"
+    },
+    "name": "snapshot_list",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Result",
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object",
+      "title": "snapshot_listOutput"
+    }
+  },
+  {
+    "description": "Restaura cópias de snapshot sobre os discos atuais, mantendo o snapshot original.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object",
+      "title": "snapshot_restoreArguments"
+    },
+    "name": "snapshot_restore",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "snapshot_restoreDictOutput"
+    }
+  },
+  {
+    "description": "Apaga explicitamente um snapshot preservado da área do laboratório.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object",
+      "title": "snapshot_deleteArguments"
+    },
+    "name": "snapshot_delete",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "snapshot_deleteDictOutput"
+    }
+  },
+  {
+    "description": "Anexa uma ISO importada à unidade de CD-ROM da VM desligada.",
+    "inputSchema": {
+      "properties": {
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename"
+      ],
+      "type": "object",
+      "title": "iso_attachArguments"
+    },
+    "name": "iso_attach",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "iso_attachDictOutput"
+    }
+  },
+  {
+    "description": "Ejeta a ISO de mídia do CD-ROM sdb; mantém a seed cloud-init intacta.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+      "title": "iso_ejectArguments"
+    },
+    "name": "iso_eject",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "iso_ejectDictOutput"
+    }
+  },
+  {
+    "description": "Envia um arquivo da pasta imports para um caminho absoluto dentro do guest.",
+    "inputSchema": {
+      "properties": {
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "destination": {
+          "title": "Destination",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "destination"
+      ],
+      "type": "object",
+      "title": "guest_uploadArguments"
+    },
+    "name": "guest_upload",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "guest_uploadDictOutput"
+    }
+  },
+  {
+    "description": "Baixa um arquivo do guest para exports, sem aceitar caminho de host arbitrário.",
+    "inputSchema": {
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "filename"
+      ],
+      "type": "object",
+      "title": "guest_downloadArguments"
+    },
+    "name": "guest_download",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "guest_downloadDictOutput"
+    }
+  }
+]

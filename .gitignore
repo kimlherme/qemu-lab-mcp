@@ -4,3 +4,7 @@ __pycache__/
 .ruff_cache/
 /bin/passt
 /bin/passt-*
+
+/target/
+/reports/
+/artifacts/
