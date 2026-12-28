@@ -22,8 +22,8 @@ class Client:
                 if "error" in msg: raise RuntimeError(msg["error"])
                 return msg["result"]
         raise RuntimeError("unexpected EOF")
-    def call(self,name,**args):
-        return self.request("tools/call",dict(name=name,arguments=args))
+    def call(self,tool,**args):
+        return self.request("tools/call",dict(name=tool,arguments=args))
     def close(self):
         self.proc.stdin.close()
         self.proc.wait(timeout=10)
@@ -31,7 +31,31 @@ class Client:
     def __enter__(self): return self
     def __exit__(self,*args): self.close()
 
+def ok(client,tool,**kw):
+    result=client.call(tool,**kw)
+    assert result.get("isError") is not True,tool
+    return result["structuredContent"]
+
+def reject(client,tool,**kw):
+    assert client.call(tool,**kw)["isError"],tool
+
+def compare(binary):
+    with tempfile.TemporaryDirectory() as tmp:
+        records=[]
+        for cmd in [[".venv/bin/python","server.py"],[binary]]:
+            with Client(cmd,Path(tmp)) as c:
+                assert c.info["serverInfo"]["name"]=="qemu-lab" and len(c.tools)==18
+                c.tools["guest_exec"]["inputSchema"]["properties"].pop("output_limit_bytes",None)
+                for spec in c.tools.values():
+                    for field in ["inputSchema","outputSchema"]:
+                        spec[field].pop("$schema",None)
+                empty=ok(c,"snapshot_list")
+                errors=[c.call("guest_exec",command=v) for v in ["","\0"," "*10]]
+                assert all(r["isError"] for r in errors)
+                records.append(dict(schemas=c.tools,empty=empty,errors=errors))
+        Path("reports/contract.json").write_text(json.dumps(records,indent=2,ensure_ascii=False))
+        assert records[0]==records[1], [k for k in records[0] if records[0][k]!=records[1][k]]
+        print("18 schemas, defaults, empty list and invalid commands OK")
 if __name__=="__main__":
-    with tempfile.TemporaryDirectory() as tmp, Client([".venv/bin/python","server.py"],Path(tmp)) as c:
-        print(json.dumps([c.tools["guest_exec"],c.tools["snapshot_list"],c.call("snapshot_list"),c.call("guest_exec",command="")],ensure_ascii=False))
-        Path("src/mcp/tools.json").write_text(json.dumps(list(c.tools.values()),ensure_ascii=False,indent=2)+"\n")
+    import sys
+    compare(sys.argv[1])

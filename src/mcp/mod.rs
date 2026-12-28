@@ -4,22 +4,40 @@ use std::{sync::Arc,time::{Instant,Duration}};
 use serde_json::{Value,json};
 use anyhow::{Result,ensure};
 
-pub struct Server{cfg:Config,hv:Arc<Hypervisor>,tools:Vec<Tool>}
+pub struct Server{guest:crate::guest::Guest,cfg:Config,hv:Arc<Hypervisor>,tools:Vec<Tool>}
 impl Server{
  pub fn new(cfg:Config)->Result<Self>{
  let mut tools:Vec<Value>=serde_json::from_str(include_str!("tools.json"))?;
  for t in &mut tools{if t["name"]=="guest_exec"{t["inputSchema"]["properties"]["output_limit_bytes"]=json!({"type":"integer","minimum":1,"maximum":2097152,"default":2097152});}}
- Ok(Self{cfg,hv:Arc::default(),tools:serde_json::from_value(Value::Array(tools))?})
+ Ok(Self{guest:Default::default(),cfg,hv:Arc::default(),tools:serde_json::from_value(Value::Array(tools))?})
  }
  async fn dispatch(&self,name:String,args:Value,job:Job)->Result<Value>{
  let cfg=self.cfg.clone(); let hv=self.hv.clone();
- tokio::task::spawn_blocking(move ||{
+ let domain_id=|| {
+ let hv=self.hv.clone();
+ tokio::task::spawn_blocking(move ||->Result<u32>{
+ let domain=hv.connect()?.domain()?;
+ ensure!(domain.is_active()?);
+ domain.get_id().ok_or_else(||anyhow::anyhow!("no active domain"))
+ })
+ };
+ if name.starts_with("guest_"){
+ let id=domain_id().await??;
+ return tokio::time::timeout_at(job.end.into(),self.guest.call(&cfg,id,&job,&name,&args)).await?
+ }
+ let wait=name=="lab_start" && args["wait_for_ssh"]==true;
+ if matches!(name.as_str(),"lab_shutdown"|"lab_force_stop"|"snapshot_restore"|"lab_provision"){self.guest.reset().await;}
+ let token=job.ct.clone();let end=job.end;
+ let result=tokio::task::spawn_blocking(move ||{
  match name.as_str(){
  "lab_status"=>hypervisor::status(&cfg,&hv,&job),
  "snapshot_list"=>Ok(json!({"result":cfg.snapshots()?})),
- _=>anyhow::bail!("unsupported tool"),
+ _=>crate::lifecycle::mutate(&cfg,&hv,&job,&name,&args),
  }
- }).await?
+ }).await??;
+ if result["status"]=="started"{self.guest.reset().await;}
+ if wait{let id=domain_id().await??;self.guest.ready(&self.cfg,id,&Job{ct:token,end}).await?;}
+ Ok(result)
  }
 }
 impl ServerHandler for Server{
@@ -42,7 +60,7 @@ impl ServerHandler for Server{
  let mut tick=tokio::time::interval(Duration::from_secs(5));tick.tick().await;
  let start=Instant::now();
  loop{tokio::select!{
- result=&mut call=>return Ok(match result{Ok(v)=>CallToolResult::structured(v),Err(_)=>failure(&name)}),
+ result=&mut call=>return Ok(match result{Ok(v)=>CallToolResult::structured(v),Err(e)=>{if cfg!(feature="test-driver")&&!name.starts_with("guest_"){eprintln!("{name}: {e:#}");}failure(&name)}}),
  _=tick.tick()=>{if let Some(token)=ctx.meta.get_progress_token(){
  let _=ctx.peer.notify_progress(ProgressNotificationParam::new(token,start.elapsed().as_secs_f64())).await;
  }}

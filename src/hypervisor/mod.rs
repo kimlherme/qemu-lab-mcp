@@ -16,6 +16,11 @@ impl Hypervisor{
  if let Some(mut old)=slot.take(){let _=old.close();}
  let uri=if cfg!(feature="test-driver"){"test:///default"}else{URI};
  let c=Connect::open(Some(uri))?;
+ #[cfg(feature="test-driver")]
+ if let Ok(path)=std::env::var("LAB_TEST_DOMAIN"){
+ let initial=Domain::lookup_by_name(&c,"test")?;if initial.is_active()?{initial.destroy()?;}initial.undefine()?;
+ let xml=std::fs::read_to_string(path)?;Domain::define_xml(&c,&xml)?;
+ }
  *slot=Some(c.clone()); Ok(Connection(c))
  }
 }
